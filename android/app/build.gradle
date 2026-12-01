@@ -11,8 +11,10 @@ def useOpenSSLPrefab = project.hasProperty('useOpenSSLPrefab')
 
 // version from CMakeLists.txt "project(PopTracker VERSION x.y.z"
 def popVersion = (file("$popRoot/CMakeLists.txt").text =~ /project\(PopTracker VERSION ([0-9]+)\.([0-9]+)\.([0-9]+)/)[0]
-def popVersionName = "${popVersion[1]}.${popVersion[2]}.${popVersion[3]}"
-def popVersionCode = popVersion[1].toInteger() * 1000000 + popVersion[2].toInteger() * 1000 + popVersion[3].toInteger()
+// CI sets POPTRACKER_BUILD_NUMBER: version becomes e.g. 0.36.0-android.7, and every build gets a higher versionCode
+def buildNumber = (System.getenv('POPTRACKER_BUILD_NUMBER') ?: '0').toInteger()
+def popVersionName = "${popVersion[1]}.${popVersion[2]}.${popVersion[3]}" + (buildNumber > 0 ? "-android.${buildNumber}" : "")
+def popVersionCode = (popVersion[1].toInteger() * 1000000 + popVersion[2].toInteger() * 1000 + popVersion[3].toInteger()) * 1000 + (buildNumber % 1000)
 
 android {
     namespace 'org.poptracker'

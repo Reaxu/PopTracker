@@ -12,6 +12,7 @@ jobs:
       contents: write # to publish the release
     env:
       NDK_VERSION: 27.2.12479018
+      POPTRACKER_BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,19 +65,22 @@ jobs:
           name: poptracker-android
           path: android/app/build/outputs/apk/release/*.apk
 
-      # Builds of the android branch replace the "android-latest" release, so the APK can be
-      # downloaded directly (also from a phone) from the repository's Releases page.
+      # Every build of the android branch becomes a release with the APK attached,
+      # so it can be downloaded directly (also from a phone) from the repository's Releases page.
       - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/android'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="$RUNNER_TEMP/PopTracker-android.apk"
+          BASE=$(sed -nE 's/^project\(PopTracker VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          VERSION="$BASE-android.$POPTRACKER_BUILD_NUMBER"
+          APK="$RUNNER_TEMP/poptracker-$VERSION.apk"
           cp android/app/build/outputs/apk/release/*.apk "$APK"
-          gh release delete android-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create android-latest "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "PopTracker for Android (latest build)" \
-            --notes "Latest Android build of the \`android\` branch (${GITHUB_SHA::7}).
+          # the old rolling release from earlier builds
+          gh release delete android-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "v$VERSION" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest --title "PopTracker for Android $VERSION" \
+            --notes "Android build $VERSION of the \`android\` branch (${GITHUB_SHA::7}).
 
-          Download **PopTracker-android.apk** below on your phone and open it to install.
+          Download **poptracker-$VERSION.apk** below on your phone and open it to install.
           Each build is signed with a temporary key: uninstall the previous version before installing a new one."
